@@ -1,9 +1,10 @@
 // ==UserScript==
-// @name         IVAC WORKING SCRIPT 13-10-26 this is real
+// @name         AUTO+MANUAL 28.11.26 this is real
 // @namespace    ivac-helper
 // @version      2.3
 // @description  IVAC automation WORKING
-// @match        https:///uploadappointment.ivacbd.com/*
+// @match        https://appointment.ivacbd.com/*
+// @match      https://appointment.ivacbd.com/appointment/file-upload
 // @updateURL    https://raw.githubusercontent.com/newchecksk2-lgtm/ivac-tampermonkey/main/ivac.user.js
 // @downloadURL  https://raw.githubusercontent.com/newchecksk2-lgtm/ivac-tampermonkey/main/ivac.user.js
 // @grant        none
@@ -437,7 +438,7 @@ if (!tokenForThisUpload) {
 
         const response =
             await fetch(
-                "https://api.ivacbd.com/iams/api/v1/file/upload_file_v2",
+                "https://api.ivacbd.com/iams/api/v1/file/upload_file-v2",
                 {
                     method: "POST",
 
@@ -671,7 +672,7 @@ return {
             console.log("📤 Sending File Overview request...");
 
             const response = await fetch(
-                "https://api.ivacbd.com/iams/api/v1/file/over_view-v5",
+                "https://api.ivacbd.com/iams/api/v1/file/over_view-v2",
                 {
                     method: "POST",
                     headers: {
@@ -846,6 +847,81 @@ return {
     }
 
 
+// ==========================================
+// CHECK APPOINTMENT API
+// ==========================================
+async function checkAppointmentRequest() {
+
+    try {
+
+        const accessToken = getAccessToken();
+
+        console.log("🔎 Checking appointment...");
+
+        const response = await fetch(
+            "https://api.ivacbd.com/iams/api/v1/appointment/check-appointment",
+            {
+                method: "POST",
+
+                headers: {
+                    "Authorization": "Bearer " + accessToken,
+                    "Accept": "application/json"
+                }
+            }
+        );
+
+        const responseText = await response.text();
+
+        console.log(
+            "📡 Check Appointment API status:",
+            response.status
+        );
+
+        console.log(
+            "📥 Check Appointment API response:",
+            responseText
+        );
+
+        const status = document.getElementById(
+            "checkAppointmentStatus"
+        );
+
+        if (status) {
+
+            status.innerText = response.ok
+                ? "✅ SUCCESS (" + response.status + ")"
+                : "❌ FAILED (" + response.status + ")";
+
+            status.style.color = response.ok
+                ? "#20e58a"
+                : "#ff5969";
+        }
+
+        return {
+            status: response.status,
+            response: responseText
+        };
+
+    } catch (error) {
+
+        console.error(
+            "❌ Check Appointment error:",
+            error
+        );
+
+        const status = document.getElementById(
+            "checkAppointmentStatus"
+        );
+
+        if (status) {
+            status.innerText = "❌ " + error.message;
+            status.style.color = "#ff5969";
+        }
+
+        throw error;
+    }
+}
+
     // ==========================================
     // TAKE APPOINTMENT
     // ==========================================
@@ -934,19 +1010,86 @@ return {
                  * changed, consider Appointment successful.
                  */
 
-                if (
-                    !stillThere ||
-                    location.pathname !== "/"
-                ) {
 
-                    appointmentSuccess = true;
+if (
+    !stillThere ||
+    location.pathname !== "/"
+) {
 
-                    console.log(
-                        "✅ Appointment step SUCCESS"
-                    );
+    console.log(
+        "✅ Appointment step SUCCESS"
+    );
 
-                    return true;
-                }
+    // STEP 2 — AUTOMATIC CHECK APPOINTMENT
+    if (AUTO_MODE) {
+
+        console.log(
+            "🤖 AUTO MODE → Starting CHECK APPOINTMENT..."
+        );
+
+        await sleep(500);
+
+        const checkBtn =
+            document.getElementById(
+                "checkAppointmentBtn"
+            );
+
+        if (checkBtn) {
+
+            checkBtn.disabled = true;
+            checkBtn.innerText = "⏳ CHECKING...";
+
+            try {
+
+                const checkResult =
+                    await checkAppointmentRequest();
+
+                checkBtn.innerText =
+                    checkResult.status >= 200 &&
+                    checkResult.status < 300
+                        ? "✅ CHECK COMPLETED"
+                        : "❌ CHECK FAILED";
+
+                console.log(
+                    "🔎 Automatic Check Appointment completed",
+                    checkResult
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "❌ Automatic Check Appointment failed:",
+                    error
+                );
+
+                checkBtn.innerText =
+                    "❌ CHECK FAILED";
+
+            } finally {
+
+                setTimeout(() => {
+
+                    checkBtn.disabled = false;
+
+                    checkBtn.innerText =
+                        "🔎 CHECK APPOINTMENT";
+
+                }, 1500);
+            }
+
+        } else {
+
+            console.warn(
+                "⚠️ Check Appointment button not found"
+            );
+        }
+    }
+
+    appointmentSuccess = true;
+
+    return true;
+}
+
 
                 console.warn(
                     `⚠️ Appointment attempt ${attempt} failed`
@@ -2189,12 +2332,51 @@ READY
         font-size:12px;
     "
 >
+
 🚀 SEND APPOINTMENT
 </button>
+
+<!-- CHECK APPOINTMENT BUTTON -->
+
+<button
+    id="checkAppointmentBtn"
+    type="button"
+    style="
+        width:100%;
+        border:none;
+        border-radius:10px;
+        padding:11px;
+        margin-top:8px;
+        cursor:pointer;
+        color:#fff;
+        background:linear-gradient(
+            135deg,
+            #16a36a,
+            #087b50
+        );
+        font-weight:800;
+        font-size:12px;
+    "
+>
+🔎 CHECK APPOINTMENT
+</button>
+
+<div
+    id="checkAppointmentStatus"
+    style="
+        margin-top:9px;
+        font-size:10px;
+        color:#8fa8c4;
+        text-align:center;
+    "
+>
+READY
+</div>
 
 </div>
 
 <!-- BOOKING CONFIG -->
+
 
 <div
     style="
@@ -4186,7 +4368,10 @@ async function setupUploadSystem() {
             document.getElementById(
                 "sendAppointmentBtn"
             );
-
+const checkAppointmentBtn =
+    document.getElementById(
+        "checkAppointmentBtn"
+    );
 const bookingBtn =
     document.getElementById(
         "sendBookingConfigBtn"
@@ -4372,43 +4557,127 @@ if (refreshTurnstileBtn) {
                 };
         }
 
-        if (appointmentBtn) {
 
-            appointmentBtn.onclick =
-                async function () {
+if (appointmentBtn) {
 
-                    const btn = this;
+    appointmentBtn.onclick =
+        async function () {
 
-                    try {
+            const btn = this;
 
-                        btn.disabled = true;
-                        btn.innerText =
-                            "⏳ SENDING...";
+            try {
 
-                        await sendAppointmentRequest();
+                btn.disabled = true;
 
-                        btn.innerText =
-                            "✅ SENT";
+                btn.innerText =
+                    "⏳ SENDING...";
 
-                    } catch (error) {
+                // STEP 1 — SEND APPOINTMENT
+                const result =
+                    await sendAppointmentRequest();
 
-                        btn.innerText =
-                            "❌ FAILED";
+                if (
+                    result &&
+                    result.status >= 200 &&
+                    result.status < 300
+                ) {
 
-                    } finally {
+                    btn.innerText =
+                        "✅ SENT";
 
-                        setTimeout(() => {
+                    // STEP 2 — AUTO CHECK APPOINTMENT
+                    if (AUTO_MODE) {
 
-                            btn.disabled =
-                                false;
+                        console.log(
+                            "🤖 AUTO MODE ON → Starting Check Appointment..."
+                        );
 
-                            btn.innerText =
-                                "🚀 SEND APPOINTMENT";
+                        await sleep(500);
 
-                        }, 1500);
+                        if (
+                            checkAppointmentBtn &&
+                            !checkAppointmentBtn.disabled
+                        ) {
+
+                            checkAppointmentBtn.click();
+
+                            console.log(
+                                "🔎 CHECK APPOINTMENT button clicked automatically"
+                            );
+                        }
                     }
-                };
-        }
+
+                } else {
+
+                    throw new Error(
+                        "Send Appointment failed: " +
+                        result?.status
+                    );
+                }
+
+            } catch (error) {
+
+                console.error(error);
+
+                btn.innerText =
+                    "❌ FAILED";
+
+            } finally {
+
+                setTimeout(() => {
+
+                    btn.disabled = false;
+
+                    btn.innerText =
+                        "🚀 SEND APPOINTMENT";
+
+                }, 1500);
+            }
+        };
+}
+
+
+// ======================================
+// CHECK APPOINTMENT BUTTON EVENT
+// ======================================
+
+if (checkAppointmentBtn) {
+
+    checkAppointmentBtn.onclick =
+        async function () {
+
+            const btn = this;
+
+            try {
+
+                btn.disabled = true;
+
+                btn.innerText =
+                    "⏳ CHECKING...";
+
+                await checkAppointmentRequest();
+
+                btn.innerText =
+                    "✅ CHECK COMPLETED";
+
+            } catch (error) {
+
+                btn.innerText =
+                    "❌ CHECK FAILED";
+
+            } finally {
+
+                setTimeout(() => {
+
+                    btn.disabled = false;
+
+                    btn.innerText =
+                        "🔎 CHECK APPOINTMENT";
+
+                }, 1500);
+            }
+        };
+}
 
         if (bookingBtn) {
 
