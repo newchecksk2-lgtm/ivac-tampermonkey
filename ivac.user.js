@@ -438,7 +438,7 @@ if (!tokenForThisUpload) {
 
         const response =
             await fetch(
-                "https://api.ivacbd.com/iams/api/v1/file/upload_file-v2",
+                "https://api.ivacbd.com/iams/api/v1/file/upload_file_v4",
                 {
                     method: "POST",
 
